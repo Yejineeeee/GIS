@@ -23,6 +23,11 @@
     python tools/measure_latency.py --report results/latency_gguf.md -- \\
         --weights best.pt --geo-dir data/geo_jagok --sim-terrain sim/terrain_jagok3d.json --vlm gguf
 
+조건은 7.3(tools/measure_device.py)과 같다: run.py 를 4코어에 묶고(taskset, OMP 스레드), GPU 를 끄고
+(CUDA_VISIBLE_DEVICES 비움), 파이프라인과 llama-server 메모리 합을 0.1초마다 재 8GB 와 견준다.
+기기 메모리 8GB · 스왑 없음은 WSL 설정으로 건다(%UserProfile%\\.wslconfig: [wsl2] memory=8GB processors=4 swap=0,
+wsl --shutdown 뒤 다시 켬). 시작할 때 기기 메모리와 스왑을 확인해 기준과 다르면 알린다.
+
 -- 뒤는 run.py 인자다. --watch, --frames, --out, --idle-sec 는 이 스크립트가 붙인다.
 결과: --report 의 마크다운 표와 같은 이름의 .json
 """
@@ -153,6 +158,7 @@ def main():
     ap.add_argument("--poll", type=float, default=1.0, help="대시보드를 읽는 간격 초 (화면과 같은 1초)")
     ap.add_argument("--idle-sec", type=float, default=10, help="마지막 사진 뒤 이만큼 새 사진이 없으면 run.py 가 끝냄")
     ap.add_argument("--cores", type=int, default=4, help="run.py 를 묶을 코어 수 (리눅스 taskset, 0 이면 묶지 않음)")
+    ap.add_argument("--mem-gb", type=float, default=8.0, help="메모리 기준 GB (기본 8)")
     ap.add_argument("--report", default="results/latency.md")
     a = ap.parse_args(argv)
     if not run_args:
@@ -171,17 +177,54 @@ def main():
     if (out / "alerts.jsonl").exists():
         (out / "alerts.jsonl").unlink()
 
+    # 0) 현장 기기 조건 (7.3 과 같음)
+    sys.path.insert(0, str(ROOT / "tools"))
+    from measure_device import Sampler, need_psutil   # 메모리 재기는 7.3 도구를 그대로 쓴다
+    psutil = need_psutil()
+    have = os.cpu_count() or 1
+    cores = min(a.cores, have) if a.cores else have
+    vm, sw = psutil.virtual_memory(), psutil.swap_memory()
+    GB = 1024 ** 3
+    cpu_name = platform.processor() or ""
+    if platform.system() == "Linux":
+        try:
+            cpu_name = next(l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name"))
+        except (OSError, StopIteration):
+            pass
+    cond = {"OS": f"{platform.system()} {platform.release()}", "CPU": cpu_name,
+            "코어 (기기 / 묶은 수)": f"{have} / {cores}", "메모리 (기기 전체)": f"{vm.total / GB:.1f}GB",
+            "스왑": f"{sw.total / GB:.1f}GB", "GPU": "사용 안 함 (CUDA_VISIBLE_DEVICES 비움)",
+            "기준": f"{a.cores}코어, {a.mem_gb:g}GB, 스왑 없음, GPU 없음"}
+    warn = []
+    if a.cores and have < a.cores:
+        warn.append(f"이 기기는 {have}코어라 {a.cores}코어 기준보다 불리하다")
+    if vm.total / GB > a.mem_gb + 0.5:
+        warn.append(f"기기 메모리가 {vm.total / GB:.1f}GB 로 {a.mem_gb:g}GB 기준보다 크다 (.wslconfig memory=8GB)")
+    if sw.total > 0:
+        warn.append(f"스왑이 {sw.total / GB:.1f}GB 있다 (.wslconfig swap=0)")
+    for w in warn:
+        print("[주의] " + w)
+    print("[조건] " + " / ".join(f"{k} {v}" for k, v in cond.items()))
+
     # 1) run.py 지켜보기 모드
     cmd = [sys.executable, str(ROOT / "src/pipeline/run.py"), *run_args,
            "--watch", "--frames", str(wdir), "--out", str(out), "--idle-sec", str(a.idle_sec)]
-    env = dict(os.environ, PYTHONUNBUFFERED="1")
-    if a.cores and platform.system() == "Linux" and shutil.which("taskset"):
-        cmd = ["taskset", "-c", f"0-{a.cores - 1}", *cmd]
-        for k in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
-            env[k] = str(a.cores)
+    env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8", CUDA_VISIBLE_DEVICES="")
+    if a.cores:
+        for k in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+            env[k] = str(cores)
+        if platform.system() == "Linux" and shutil.which("taskset"):
+            cmd = ["taskset", "-c", f"0-{cores - 1}", *cmd]
     print("[측정] " + " ".join(cmd))
     proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, encoding="utf-8", errors="replace")
+    if a.cores and platform.system() == "Windows":
+        try:
+            psutil.Process(proc.pid).cpu_affinity(list(range(cores)))
+        except Exception:
+            pass
+    sampler = Sampler(psutil, proc.pid)
+    sampler.start()
     log, ready = [], threading.Event()
 
     def pump():
@@ -237,6 +280,12 @@ def main():
     except subprocess.TimeoutExpired:
         (wdir / "STOP").touch()
         proc.wait(timeout=300)
+    sampler.stop = True
+    sampler.join(timeout=5)
+    MB = 1024 ** 2
+    mem = {"pipeline_peak_mb": round(sampler.peak / MB),
+           "llama_peak_mb": round(sampler.llama_peak / MB) if sampler.llama_peak else None}
+    mem["total_mb"] = mem["pipeline_peak_mb"] + (mem["llama_peak_mb"] or 0)
     time.sleep(max(1.5, a.poll * 1.5))                    # 마지막 설명이 화면에 한 번 더 읽히게
     tail.stop.set()
     tail.join()
@@ -297,11 +346,17 @@ def main():
     md = [f"# 알람 지연과 설명 지연 측정 결과 (7.4)", "",
           f"측정: {time.strftime('%Y-%m-%d %H:%M')} / `tools/measure_latency.py`", "",
           "## 조건", "", "| 항목 | 값 |", "|---|---|",
-          f"| 기기 | {platform.platform()} / CPU {os.cpu_count()}개 보임, run.py {a.cores or '제한 없음'}코어 |",
+          *[f"| {k} | {v} |" for k, v in cond.items()],
           f"| 사진 | `{a.src}` {len(pngs)}장, {a.interval:g}초 ±{a.jitter:g}초 간격 (넣기 밀림 {late:.2f}초) |",
           f"| VLM | `{vlm}` |",
           f"| 화면 | 대시보드 `/api/alerts` 를 {a.poll:g}초마다 읽음 (브라우저와 같은 주기) |" if dash else "| 화면 | 재지 않음 |",
           f"| run.py 인자 | {' '.join(run_args)} |", "",
+          *([""] + [f"> 주의: {w}" for w in warn] if warn else []),
+          "", "## 메모리", "", "| 항목 | 값 |", "|---|---|",
+          f"| 파이프라인 최대 | {mem['pipeline_peak_mb']}MB |",
+          f"| llama-server 최대 | {str(mem['llama_peak_mb']) + 'MB' if mem['llama_peak_mb'] else '없음'} |",
+          f"| 합계 / 기준 | {mem['total_mb']}MB / {a.mem_gb * 1024:.0f}MB ({mem['total_mb'] / (a.mem_gb * 1024) * 100:.0f}%) |",
+          "",
           "## 지연 (알람 판마다)", "",
           "알람 판 = 새 알람이나 갱신(같은 alert_id, 다른 탐지)마다 하나. 설명이 붙기 전에 다음 갱신이 오면 그 판의 설명은 버린다.", "",
           "| 구간 | 개수 | 중앙값 | 90% | 최대 |", "|---|---|---|---|---|"]
@@ -328,7 +383,8 @@ def main():
     rep.parent.mkdir(parents=True, exist_ok=True)
     rep.write_text("\n".join(md) + "\n", encoding="utf-8")
     rep.with_suffix(".json").write_text(json.dumps(
-        {"interval": a.interval, "frames": len(pngs), "vlm": vlm, "summary": S, "alerts": firsts,
+        {"interval": a.interval, "frames": len(pngs), "vlm": vlm, "conditions": cond, "warnings": warn,
+         "memory": mem, "summary": S, "alerts": firsts,
          "jitter": a.jitter, "versions": versions, "feed_late_s": round(late, 3)}, ensure_ascii=False, indent=2), encoding="utf-8")
     print("\n".join(md))
     print(f"\n[측정] 결과: {rep} , {rep.with_suffix('.json')}")
