@@ -4,9 +4,11 @@
 
 **드론 영상에서 산불 연기를 찾고, 위치 오차를 고려한 지리 정보와 함께 경량 VLM이 상황을 한국어로 설명하는 시스템**
 
-2026 2학기 캡스톤디자인2 (진행 중)
+2026 2학기 캡스톤디자인2
 
-[📄 중간 발표자료 (PDF)](docs/제출본/발표자료.pdf) | [📂 실험 문서](docs/) | [📊 실험 결과](results/)
+[🔗 웹 데모 바로가기](http://34.64.100.140:8800) | [📄 최종 발표자료 (PDF)](docs/제출본/최종발표자료.pdf) | [📄 중간 발표자료 (PDF)](docs/제출본/발표자료.pdf) | [📂 실험 문서](docs/)
+
+<img src="assets/web_demo.jpg" width="800" alt="웹 데모 시작 화면. 시뮬레이터 장면 두 개 중 하나를 골라 실행한다">
 
 ![Python](https://img.shields.io/badge/Python-3670A0?style=for-the-badge&logo=python&logoColor=ffdd54)&nbsp;![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)&nbsp;![YOLO11](https://img.shields.io/badge/YOLO11-111F68?style=for-the-badge&logo=ultralytics&logoColor=white)&nbsp;![Hugging Face](https://img.shields.io/badge/Hugging%20Face-FFD21E?style=for-the-badge&logo=huggingface&logoColor=black)&nbsp;![CesiumJS](https://img.shields.io/badge/CesiumJS-6CADDF?style=for-the-badge&logo=cesium&logoColor=white)
 
@@ -18,10 +20,11 @@
 
 | 항목 | 내용 |
 |---|---|
-| 기간 | 2026.09 ~ 진행 중 |
+| 기간 | 2026.09 ~ 2026.12 |
 | 인원 | 3명 (모델과 해설, 시스템과 시연, 데이터와 지리) |
 | 과목 | 명지대학교 캡스톤디자인2 |
-| 진행 상황 | 중간 발표 완료, 단계별 모델과 모듈 구현 중 |
+| 진행 상황 | 완료 |
+| 배포 | Google Cloud VM (CPU 4코어, 메모리 8GB 제한, GPU 없음). 장면을 고르면 서버가 파이프라인을 실제로 돌린다 |
 
 드론이 찍은 사진만으로는 연기가 정확히 어디서 났는지 알기 어렵다. 위치 오차가 수십 미터만 되어도 산림인지 주거지인지가 바뀐다.
 그런데 VLM은 위치가 불확실해도 "주거지 인근에서 연기가 발생했다"처럼 단정해서 말한다.
@@ -36,18 +39,19 @@
 |---|---|---|
 | 데이터 선별 | AI Hub 71330 드론 사진 중 학습용 1,260장 선별 | 완료 |
 | 연기 분할 | YOLO11n-seg 학습, 운영 설정 960px, conf 0.10 | 완료 |
-| 위치 변환 | 픽셀을 위도, 경도와 오차 반경으로 변환 | 초안 완료, 시뮬레이터로 검증 중 |
+| 위치 변환 | 픽셀을 위도, 경도와 오차 반경으로 변환 | 완료 |
 | 지리 조회 | 반경 안 용도지역 비율, 건물, 경사 조회 | 완료 |
 | 판정 임계값 | 확정, 모호, 미확정을 가르는 기준값 실험 | 완료 |
 | 경량 VLM | 후보 비교, 양자화 설정, Qwen2.5-VL-3B 선정 | 완료 |
-| 설명 생성 | 생성 방식 3종 비교, 구조화 출력과 템플릿 선택 | 비교 완료, 구현 중 |
-| 파이프라인 | 단계 연결과 알람 발행 | 진행 중 |
-| 대시보드 | 알람과 오차 반경을 지도에 표시 | 진행 중 |
+| 설명 생성 | 생성 방식 3종 비교, 구조화 출력과 템플릿 선택 | 완료 |
+| 파이프라인 | 단계 연결과 알람 발행 | 완료 |
+| 대시보드 | 알람과 오차 반경을 지도에 표시 | 완료 |
+| 웹 데모 | 시뮬레이터 장면을 골라 서버에서 실행 (`deploy/`) | 완료 |
 
 ### 시연 화면
 
-<!-- 대시보드와 시뮬레이터 화면이 나오면 캡처를 넣는다 -->
-추가 예정
+[웹 데모](http://34.64.100.140:8800)에서 장면을 고르면 시뮬레이터 드론 사진 38장을 서버에서 처리하고 관제 화면에 보여 준다.
+장면 하나에 1~2분 걸리고, 한 번에 한 장면만 실행된다. 배포 방법은 [deploy/README.md](deploy/README.md)에 있다.
 
 <br>
 
