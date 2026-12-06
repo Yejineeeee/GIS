@@ -1,0 +1,24 @@
+[
+  {
+    "id": "mountain",
+    "title": "산 안쪽 불",
+    "summary": "아파트 뒤 산에서 난 불\n멀리서는 미확정, 가까이 갈수록 반경이 줄어 자연녹지로 확정된다.",
+    "frames": "deploy/scenes/mountain",
+    "geo_dir": "data/geo_jagok",
+    "sim_terrain": "sim/terrain_jagok3d.json",
+    "site_name": "자곡동 · 서울 강남구 (시뮬레이터)",
+    "center": [37.4703, 127.1017],
+    "report": [37.468913, 127.10057]
+  },
+  {
+    "id": "residential",
+    "title": "주거지 쪽 불",
+    "summary": "발화점을 아파트 쪽으로 50m 옮긴 장면\n반경 안에 주거지역이 섞여 모호로 나오는 알람이 있다.",
+    "frames": "deploy/scenes/residential",
+    "geo_dir": "data/geo_jagok",
+    "sim_terrain": "sim/terrain_jagok3d.json",
+    "site_name": "자곡동 · 서울 강남구 (시뮬레이터)",
+    "center": [37.4703, 127.1017],
+    "report": [37.468913, 127.10057]
+  }
+]

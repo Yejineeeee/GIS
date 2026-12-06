@@ -1,0 +1,51 @@
+<!-- 웹 데모: 대시보드 왼쪽 위의 진행 막대 (deploy/app.py 가 /live 화면에 끼워 넣는다) -->
+<style>
+  .demo { display: grid; gap: 8px; margin: -4px 0 0; padding: 12px 14px; background: var(--card); border-radius: 16px;
+          box-shadow: 0 2px 8px rgba(0,0,0,.04), inset 0 0 0 1px rgba(10,10,10,.05); font-size: 13px; }
+  .demo .row { display: flex; align-items: baseline; gap: 10px; }
+  .demo .row b { font-size: 14px; }
+  .demo .row span { color: var(--muted); }
+  .demo .row a { margin-left: auto; color: var(--ink2); font-size: 12px; white-space: nowrap; }
+  .demo .bar { height: 4px; border-radius: 99px; background: var(--soft); overflow: hidden; }
+  .demo .bar i { display: block; height: 100%; width: 0; background: var(--ink); transition: width .6s; }
+  .demo .bar.done i { background: var(--live); }
+  .demo details { font-size: 12px; color: var(--muted); }
+  .demo summary { cursor: pointer; }
+  .demo pre { margin: 6px 0 0; padding: 8px 10px; background: var(--soft); border-radius: 10px; max-height: 120px; overflow: auto;
+              font: 11px/1.5 inherit; white-space: pre-wrap; word-break: keep-all; }
+</style>
+<div class="demo" id="demo" role="status" aria-label="장면 실행 상태">
+  <div class="row"><b id="dTitle">&nbsp;</b><span id="dState"></span><a href="/">장면 목록</a></div>
+  <div class="bar" id="dBar"><i></i></div>
+  <details><summary>처리 기록</summary><pre id="dLog"></pre></details>
+</div>
+<script>
+(() => {
+  document.querySelector(".left .brand").after(document.getElementById("demo"));
+  let scenes = [], loadedRun;
+  async function tick() {
+    let job;
+    try { job = await (await fetch("/api/job")).json(); } catch { return; }
+    if (loadedRun === undefined) loadedRun = job.run_id;
+    else if (job.run_id !== loadedRun) { location.reload(); return; }   // 다른 사람이 새로 실행함
+    const s = scenes.find(x => x.id === job.scene);
+    document.getElementById("dTitle").textContent = job.run_id ? (s ? s.title : job.scene) : "실행한 장면 없음";
+    const pct = job.frames ? Math.min(100, Math.round(100 * (job.frame + 1) / job.frames)) : 0;
+    let st = "";
+    if (job.running) st = `사진 ${Math.min(job.frame + 1, job.frames)}/${job.frames}, ${job.elapsed}초`;
+    else if (job.run_id) st = job.code === 0 ? `완료 (${job.elapsed}초)` : "중단됨";
+    document.getElementById("dState").textContent = st;
+    const bar = document.getElementById("dBar");
+    bar.querySelector("i").style.width = (job.running ? pct : job.run_id ? 100 : 0) + "%";
+    bar.classList.toggle("done", !job.running && job.code === 0);
+    const pre = document.getElementById("dLog");
+    pre.textContent = (job.log || []).join("\n");
+    pre.scrollTop = pre.scrollHeight;
+  }
+  (async () => {
+    scenes = await (await fetch("/api/scenes")).json();
+    await tick();
+    setInterval(tick, 2000);
+  })();
+})();
+</script>

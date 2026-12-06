@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>엣지아이 웹 데모</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+  /* 관제 대시보드(src/dashboard/index.html)와 같은 색과 글꼴 */
+  :root {
+    --bg: #FBFBFA; --card: #FFFFFF; --soft: #F0F0EE; --line: rgba(10,10,10,.09);
+    --ink: #0A0A0A; --ink2: #2A2A2A; --muted: #6B6B6B; --faint: #B5B5B2;
+    --confirm: #E10600; --ambig: #E59A00; --unsure: #8A8A87; --live: #1FA855; --accent: #4F7BFF;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); letter-spacing: -0.01em;
+         font: 15px/1.6 "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 28px 48px; }
+  .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 44px; }
+  .brand strong { font-size: 15px; }
+  .brand a { margin-left: auto; font-size: 13px; color: var(--muted); text-decoration: none; }
+  .brand a:hover { color: var(--ink); }
+
+  .intro { text-align: center; }
+  h1 { font-size: 34px; line-height: 1.3; letter-spacing: -0.03em; margin: 0 0 14px; }
+  .lead { color: var(--ink2); margin: 0 0 28px; }
+
+  /* 처리 순서 */
+  .flow { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 4px; margin: 0 0 40px; padding: 0; list-style: none; font-size: 13px; color: var(--ink2); }
+  .flow li { padding: 6px 12px; background: var(--card); border-radius: 99px; box-shadow: inset 0 0 0 1px var(--line); }
+  .flow .arr { padding: 0 2px; background: none; box-shadow: none; color: var(--faint); }
+
+  .busy { display: none; align-items: center; justify-content: center; gap: 12px; margin: 0 0 18px; padding: 12px 16px; border-radius: 14px;
+          background: color-mix(in srgb, var(--ambig) 12%, var(--card)); font-size: 14px; }
+  .busy.on { display: flex; }
+  .busy a { color: var(--ink); font-weight: 700; white-space: nowrap; }
+
+  .scenes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .scene { display: flex; flex-direction: column; background: var(--card); border-radius: 22px; overflow: hidden;
+           box-shadow: 0 2px 10px rgba(0,0,0,.05), inset 0 0 0 1px rgba(10,10,10,.05); }
+  .scene img { width: 100%; aspect-ratio: 1024 / 560; object-fit: cover; object-position: center 30%; display: block; background: var(--soft); }
+  .scene .body { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 20px 22px 22px; flex: 1; text-align: center; }
+  .scene h2 { font-size: 20px; margin: 0; letter-spacing: -0.02em; }
+  .scene p { margin: 0; color: var(--ink2); font-size: 14px; flex: 1; white-space: pre-line; }
+  .scene button { margin-top: 12px; padding: 11px 20px; border: 0; border-radius: 12px; cursor: pointer;
+                  background: var(--ink); color: #fff; font: inherit; font-size: 14px; font-weight: 700; }
+  .scene button:hover:not(:disabled) { background: #333; }
+  .scene button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .scene button:disabled { background: var(--soft); color: var(--faint); cursor: default; }
+
+  .last { text-align: center; margin: 18px 0 0; font-size: 14px; color: var(--muted); }
+  .last a { color: var(--ink); }
+
+  footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); display: grid; gap: 4px; text-align: center; }
+  footer b { color: var(--ink2); font-weight: 500; }
+
+  @media (max-width: 760px) {
+    main { padding: 24px 18px 40px; }
+    .brand { margin-bottom: 28px; }
+    h1 { font-size: 26px; }
+    .scenes { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="9" fill="#0A0A0A"/><path d="M5.5 15c2.9-4.8 6.2-6.8 9.5-6.8s6.6 2 9.5 6.8c-2.9 4.8-6.2 6.8-9.5 6.8S8.4 19.8 5.5 15z" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="15" cy="15" r="4.2" fill="none" stroke="#4F7BFF" stroke-width="1.4"/><circle cx="15" cy="15" r="2" fill="#4F7BFF"/></svg>
+    <strong>EdgeEye</strong>
+    <a href="https://github.com/Yejineeeee/GIS">GitHub 저장소</a>
+  </div>
+
+  <div class="intro">
+  <h1>드론 산불 위치 판정 시연</h1>
+  <p class="lead">드론 사진에서 연기를 찾아 지도 위 위치와 오차 반경을 계산하고,<br>반경 안 용도지역 비율로 확정, 모호, 미확정을 판정한다. 시뮬레이터로 찍은 자곡동 장면을 서버에서 처리한다.</p>
+
+  <ol class="flow" aria-label="처리 순서">
+    <li>연기 탐지</li><li class="arr" aria-hidden="true">→</li>
+    <li>위치와 오차 반경</li><li class="arr" aria-hidden="true">→</li>
+    <li>반경 안 용도 조회</li><li class="arr" aria-hidden="true">→</li>
+    <li>판정</li><li class="arr" aria-hidden="true">→</li>
+    <li>설명 생성</li>
+  </ol>
+  </div>
+
+  <div class="busy" id="busy" role="status"><span id="busyText"></span><a href="/live">진행 화면</a></div>
+
+  <div class="scenes" id="scenes"></div>
+  <p class="last" id="last" hidden></p>
+
+  <footer>
+    <span><b>실행 환경</b> CPU 4코어, 메모리 8GB, GPU 없음(현장 기기 기준). 장면 하나에 2~3분, 한 번에 한 장면만 실행</span>
+    <span><b>모델</b> YOLO11n-seg(연기 분할), Qwen2.5-VL-3B 4bit(설명, Qwen Research License 비상업 연구용)</span>
+    <span>시뮬레이터 화면이며 실제 화재가 아님. 명지대학교 캡스톤디자인2 엣지아이</span>
+  </footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let scenes = [];
+
+function cards() {
+  $("scenes").innerHTML = scenes.map(s => `
+    <article class="scene">
+      <img src="/api/thumb/${esc(s.id)}" alt="${esc(s.title)} 드론 사진">
+      <div class="body">
+        <h2>${esc(s.title)}</h2>
+        <p>${esc(s.summary)}</p>
+        <button type="button" data-id="${esc(s.id)}">실행</button>
+      </div>
+    </article>`).join("");
+}
+
+function draw(job) {
+  const running = job && job.running;
+  document.querySelectorAll("#scenes button").forEach(b => { if (b.textContent === "실행") b.disabled = !!running; });
+  const cur = job && scenes.find(s => s.id === job.scene);
+  $("busy").classList.toggle("on", !!running);
+  if (running) $("busyText").textContent = `「${cur ? cur.title : job.scene}」 실행 중 (${job.elapsed}초)`;
+  $("last").hidden = !(job && job.run_id && !running);
+  if (job && job.run_id && !running) $("last").innerHTML = `마지막 실행: 「${esc(cur ? cur.title : job.scene)}」 <a href="/live">결과 보기</a>`;
+}
+
+async function tick() {
+  try { draw(await (await fetch("/api/job")).json()); } catch { /* 다음 번에 */ }
+}
+
+$("scenes").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-id]");
+  if (!b || b.disabled) return;
+  b.disabled = true; b.textContent = "시작 중";
+  const r = await fetch("/api/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scene: b.dataset.id }) });
+  if (r.ok || r.status === 409) location.href = "/live";
+  else { b.disabled = false; b.textContent = "실행"; }
+});
+
+(async () => {
+  scenes = await (await fetch("/api/scenes")).json();
+  cards();
+  await tick();
+  setInterval(tick, 3000);
+})();
+</script>
+</body>
+</html>
