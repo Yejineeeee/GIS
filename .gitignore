@@ -37,3 +37,32 @@ sim/terrain.json
 sim/frames_*/
 sim/vworld_key.js
 sim/test3d.html
+
+# 실험 중간 출력 (다시 만들 수 있다)
+results/*.log
+results/*.mp4
+results/dash_review*/
+results/demo_*/
+results/live*/
+results/merge38_check/
+results/occl_pipe*/
+results/occl_*frames_*.json
+results/pipeline_*/*
+!results/pipeline_*/landcover_*.jsonl
+results/s2_*/
+
+# 보고서, 포스터, 발표 작업 폴더 (개인정보와 사진이 들어 있다)
+results/contest_report/
+results/final_report/
+results/poster_*/
+results/ppt_*/
+results/narr_*/
+*.hwp
+
+# AI Hub 사진이 들어간 그림 (재배포 금지)
+results/report_figs/detect_examples.png
+results/report_figs/vlm_verify.png
+results/report_figs/val_operational/
+
+# 글꼴 파일
+assets/fonts/
